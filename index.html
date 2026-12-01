@@ -132,11 +132,13 @@ const $=id=>document.getElementById(id);
 let S={tasks:[],sel:null,nid:1},T=null,iv=null;
 const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const dayList=()=>{const a=[];for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);a.push({k:key(d),n:i==0?"اليوم":i==1?"غدًا":AR[d.getDay()],s:d.getDate()+"/"+(d.getMonth()+1)})}return a};
-function load(){try{const r=localStorage.getItem("waqtuk");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}if(!S.sel||S.sel<key(new Date()))S.sel=key(new Date());if(!Array.isArray(S.pre))S.pre=PRE.slice();if(!(S.pv>=4)){if(S.pv===3){const i=S.pre.indexOf("العناية الشخصية: بشرة، شعر..."),add=NEWPRE.filter(x=>!S.pre.includes(x));S.pre.splice(i<0?S.pre.length:i+1,0,...add)}else S.pre=PRE.slice();S.pv=4}if(S.pv<5){const RM=["تحضير حقائب وملابس الأولاد", "تحضير وجبات الأولاد", "تحضير احتياجات الأهل", "الاطمئنان على الأهل"];S.pre=S.pre.filter(x=>!RM.includes(x));S.pv=5}S.pre=S.pre.filter(x=>x!=="رحي الملح");S.pre=S.pre.map(p=>p==="العناية الشخصية"?"العناية الشخصية: بشرة، شعر...":p);S.pre=S.pre.map(p=>p.replace(/فرز/g,"تنظيم"));S.tasks.forEach(t=>t.name=t.name.replace(/فرز/g,"تنظيم"))}
+function load(){try{const r=localStorage.getItem("waqtuk");if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}if(!S.sel||S.sel<key(new Date()))S.sel=key(new Date());if(!Array.isArray(S.pre))S.pre=PRE.slice();if(!(S.pv>=4)){if(S.pv===3){const i=S.pre.indexOf("العناية الشخصية: بشرة، شعر..."),add=NEWPRE.filter(x=>!S.pre.includes(x));S.pre.splice(i<0?S.pre.length:i+1,0,...add)}else S.pre=PRE.slice();S.pv=4}if(S.pv<5){const RM=["تحضير حقائب وملابس الأولاد", "تحضير وجبات الأولاد", "تحضير احتياجات الأهل", "الاطمئنان على الأهل"];S.pre=S.pre.filter(x=>!RM.includes(x));S.pv=5}S.pre=S.pre.filter(x=>x!=="رحي الملح");S.pre=S.pre.map(p=>p==="العناية الشخصية"?"العناية الشخصية: بشرة، شعر...":p);S.pre=S.pre.map(p=>p.replace(/فرز/g,"تنظيم"));S.tasks.forEach(t=>t.name=t.name.replace(/فرز/g,"تنظيم"));if(!S.tasks.some(t=>t.sleep)){const k=key(new Date());S.tasks.push({id:S.nid++,name:"😴 النوم",min:480,date:k,daily:true,from:k,st:{},sleep:true})}}
 function save(){setTimeout(sumTimes,0);try{localStorage.setItem("waqtuk",JSON.stringify(S))}catch(e){}}
 const st=(t,d)=>t.st&&t.st[d];
 const forDay=d=>S.tasks.filter(t=>(t.daily?d>=t.from:t.date===d)&&st(t,d)!=="moved");
-const total=d=>forDay(d).reduce((a,t)=>a+t.min,0);
+const dm=(t,d)=>t.sleep&&t.sm&&t.sm[d]!=null?t.sm[d]:t.min;
+const total=d=>forDay(d).filter(t=>!t.sleep).reduce((a,t)=>a+t.min,0);
+const slpOf=d=>forDay(d).filter(t=>t.sleep).reduce((a,t)=>a+dm(t,d),0);
 const fmt=m=>{const h=Math.floor(m/60),r=m%60;return h?(h+" س"+(r?" و"+r+" د":"")):r+" د"};
 const hrs=m=>(m/60).toFixed(1).replace(".0","");
 const CUS='<option value="custom">✏️ مدة أخرى...</option>';
@@ -148,8 +150,9 @@ const upd=()=>{b.style.display=PRESETS.includes(sel.value)||sel.value==="custom"
 sel.dataset.prev=sel.value;sel.addEventListener("change",()=>{if(sel.value==="custom"){const n=askDur();if(n)setCustom(sel,n);else sel.value=sel.dataset.prev}upd()});
 b.onclick=()=>{const o=[...sel.options].find(x=>x.value===sel.value);if(o&&!PRESETS.includes(o.value))o.remove();sel.value="30";upd()};
 sel._upd=upd};
+const sleepOpts=m=>{const a=[240,300,360,420,450,480,540,600,660];if(!a.includes(m)){a.push(m);a.sort((x,y)=>x-y)}return a.map(v=>`<option value="${v}" ${v===m?"selected":""}>😴 ${fmt(v)}</option>`).join("")+CUS};
 const durOpts=m=>{const a=[15,30,45,60,90,120,150,180];if(!a.includes(m)){a.push(m);a.sort((x,y)=>x-y)}return a.map(v=>`<option value="${v}" ${v===m?"selected":""}>⏱ ${fmt(v)}</option>`).join("")+CUS};
-function mv(id,dir){const ids=forDay(S.sel).map(t=>t.id),i=ids.indexOf(+id),j=i+dir;if(j<0||j>=ids.length)return;const a=S.tasks.findIndex(t=>t.id==ids[i]),b=S.tasks.findIndex(t=>t.id==ids[j]);[S.tasks[a],S.tasks[b]]=[S.tasks[b],S.tasks[a]];render()}
+function mv(id,dir){const ids=forDay(S.sel).filter(t=>!t.sleep).map(t=>t.id),i=ids.indexOf(+id),j=i+dir;if(j<0||j>=ids.length)return;const a=S.tasks.findIndex(t=>t.id==ids[i]),b=S.tasks.findIndex(t=>t.id==ids[j]);[S.tasks[a],S.tasks[b]]=[S.tasks[b],S.tasks[a]];render()}
 function fillPre(){$("fpre").innerHTML='<option value="">اختاري من القائمة الجاهزة...</option>'+S.pre.map(p=>`<option>${p}</option>`).join("");$("pre").innerHTML='<option value="">اختاري من القائمة الجاهزة...</option>'+S.pre.map(p=>`<option>${p}</option>`).join("")}
 
 function nrm(x){return x.replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").toLowerCase()}
@@ -175,6 +178,15 @@ draw()}
 const dupOn=(t,k)=>S.tasks.find(x=>x!==t&&x.name===t.name&&(x.daily?k>=x.from:x.date===k)&&st(x,k)!=="moved");
 function postpone(id){const t=get(id),d=new Date(S.sel+"T00:00:00");d.setDate(d.getDate()+1);moveTask(t,S.sel,key(d),t.min)}
 function tgl(id){const t=get(id);if(t.daily){t.daily=false;t.date=S.sel}else{t.daily=true;t.from=t.date;S.tasks=S.tasks.filter(o=>o===t||o.daily||o.name!==t.name||o.date<t.date)}render()}
+function overflowMove(){const ex0=total(S.sel)+slpOf(S.sel)-1440;if(ex0<=0)return;let ex=ex0;
+const c=forDay(S.sel).filter(t=>!t.sleep&&st(t,S.sel)!=="done").reverse().sort((a,b)=>(a.daily?1:0)-(b.daily?1:0));
+const pick=[];for(const t of c){if(ex<=0)break;pick.push(t);ex-=t.min}
+if(!pick.length){alert("لا توجد مهام غير منجزة لنقلها");return}
+const d=new Date(S.sel+"T00:00:00");d.setDate(d.getDate()+1);const to=key(d);
+mod(`<div class="pop">🌙</div><h3>نقل الزائد لليوم التالي</h3><p>اقتراح: انقلي هذه المهام لغد لتصير مهام يومك أقل من 24 ساعة:</p><ul style="text-align:right;color:var(--mut)">${pick.map(t=>`<li>${t.name} (${fmt(t.min)})</li>`).join("")}</ul><div class="row"><button class="ok" id="omy">نقلها لغد 📅</button></div><div class="row"><button class="soft" id="oml">لاحقًا</button></div>`);
+$("oml").onclick=close;
+$("omy").onclick=()=>{close();pick.forEach(t=>moveTask(t,S.sel,to,t.min))}}
+document.addEventListener("click",e=>{if(e.target&&e.target.id==="ovm")overflowMove()});
 function init(){
 fillPre();setupPicker();
 $("dur").innerHTML=[15,30,45,60,90,120,150,180].map(m=>`<option value="${m}">⏱ ${fmt(m)}</option>`).join("")+CUS;
@@ -188,18 +200,19 @@ $("dsel").value=S.sel;$("ub").disabled=!S.prev;$("ub").style.opacity=S.prev?1:.4
 const lw=D[6].k,fu=S.tasks.filter(t=>!t.daily&&t.date>lw).sort((a,b)=>a.date<b.date?-1:1);
 $("fcount").textContent=fu.length?"("+fu.length+")":"";
 $("flist").innerHTML=fu.map(t=>`<div class="task" style="padding:8px 10px"><div class="nm">${t.name}<div class="meta">📅 ${new Date(t.date+"T00:00:00").toLocaleDateString("ar",{weekday:"long",day:"numeric",month:"long",year:"numeric"})} · ⏱ ${fmt(t.min)}</div></div><button class="x" data-x="${t.id}">✕</button></div>`).join("");
-const ts=forDay(S.sel),tot=total(S.sel),dn=ts.filter(t=>st(t,S.sel)==="done").reduce((a,t)=>a+t.min,0);
+const ts=forDay(S.sel).slice().sort((a,b)=>(a.sleep?1:0)-(b.sleep?1:0)),work=total(S.sel),slp=slpOf(S.sel),tot=work+slp,dn=ts.filter(t=>!t.sleep&&st(t,S.sel)==="done").reduce((a,t)=>a+t.min,0);
 let lab,col,tip;
-if(tot===0){lab="فارغ";col="#9aa0c8";tip="أضيفي مهام ليومك 🌸"}
-else if(tot<480){lab="خفيف";col="#19b5a5";tip="يومك خفيف! يمكنك إضافة مهام أخرى 🌟"}
-else if(tot<=840){lab="متوسط";col="#f5a623";tip="يوم متوسط، التزمي بوقت كل عمل وستنجزين كل شيء 👍"}
+if(work===0){lab="فارغ";col="#9aa0c8";tip="أضيفي مهام ليومك 🌸"}
+else if(tot>1440){lab="فوق 24 س";col="#d32f2f";tip="مجموع اليوم تجاوز 24 ساعة، يُنصح بنقل بعض المهام لليوم التالي 🌙"}
+else if(work<480){lab="خفيف";col="#19b5a5";tip="يومك خفيف! يمكنك إضافة مهام أخرى 🌟"}
+else if(work<=840){lab="متوسط";col="#f5a623";tip="يوم متوسط، التزمي بوقت كل عمل وستنجزين كل شيء 👍"}
 else{lab="مشحون";col="#ff6b6b";tip="يوم مشحون! يُفضّل تخفيف الحمل ونقل بعض المهام ليوم آخر 🍃"}
-$("sum").innerHTML=`<div class="stat"><div><div class="big">${hrs(tot)} <small style="font-size:1rem">ساعة</small></div><span class="badge" style="background:${col}">${lab}</span></div><div style="flex:1;font-size:.85rem;color:var(--mut)">المنجز: ${hrs(dn)} س من ${hrs(tot)} س<br>🕐 متى تبدئين؟ <input type="time" id="stt" value="${stVal()}" style="font:inherit;font-weight:700;border:1.5px solid #d9d0f5;border-radius:10px;padding:2px 6px;background:var(--card);color:var(--ink)"> ${(S.st&&S.st[S.sel])?'<button id="stn" style="font:inherit;font-size:.8rem;border:0;background:#ece6ff;color:#6b4fd8;border-radius:10px;padding:3px 8px;margin-inline-start:4px">↺ افتراضي</button>':""}<br>🏁 <span id="endl"></span> <b id="endt"></b></div></div><div class="bar"><i style="width:${tot?dn/tot*100:0}%"></i></div><div class="tip">${tip}</div>${tot>840?'<div class="warn">⚠️ تجاوزتِ 14 ساعة! جسمك يستحق الراحة، أجّلي بعض المهام 💤</div>':""}`;sumTimes();
+$("sum").innerHTML=`<div class="stat"><div><div class="big">${hrs(work)} <small style="font-size:1rem">ساعة</small></div><span class="badge" style="background:${col}">${lab}</span></div><div style="flex:1;font-size:.85rem;color:var(--mut)">المنجز: ${hrs(dn)} س من ${hrs(work)} س<br>😴 النوم ${hrs(slp)} س (غير محسوب في المهام)<br>🕐 متى تبدئين؟ <input type="time" id="stt" value="${stVal()}" style="font:inherit;font-weight:700;border:1.5px solid #d9d0f5;border-radius:10px;padding:2px 6px;background:var(--card);color:var(--ink)"> ${(S.st&&S.st[S.sel])?'<button id="stn" style="font:inherit;font-size:.8rem;border:0;background:#ece6ff;color:#6b4fd8;border-radius:10px;padding:3px 8px;margin-inline-start:4px">↺ افتراضي</button>':""}<br>🏁 <span id="endl"></span> <b id="endt"></b></div></div><div class="bar"><i style="width:${work?dn/work*100:0}%"></i></div><div class="tip">${tip}</div>${tot>1440?'<div class="warn">⏰ مهامك ('+hrs(work)+' س) مع النوم ('+hrs(slp)+' س) تجاوزت 24 ساعة! لا يمكن إنجازها كلها في يوم واحد، يُنصح بنقل بعضها لليوم التالي 🌙<br><button class="yel" id="ovm" style="margin-top:8px">📅 انقلي الزائد لليوم التالي</button></div>':work>840?'<div class="warn">⚠️ تجاوزتِ 14 ساعة! جسمك يستحق الراحة، أجّلي بعض المهام 💤</div>':""}`;sumTimes();
 const cols=["#4da3ff","#ff7a59","#a77bff","#19b5a5","#ffc83d"];
-$("list").innerHTML=ts.length?ts.map(t=>{const d=st(t,S.sel)==="done";return `<div class="task ${d?"done":""}" style="border-right-color:${d?"":cols[t.id%5]}"><div class="ar"><button data-u="${t.id}">▲</button><button data-w="${t.id}">▼</button></div><input type="checkbox" class="chk" data-c="${t.id}" ${d?"checked":""}><div class="nm">${t.name}<div class="meta">${d?"⏱ "+fmt(t.min):`<select class="ds" data-d="${t.id}">${durOpts(t.min)}</select>${[15,30,45,60,90,120,150,180].includes(t.min)?"":`<button class="x" data-cd="${t.id}" title="حذف المدة اليدوية" style="padding:0 7px;font-size:.9rem;margin-inline-start:4px">×</button>`}`} ${t.daily?"· 🔁 يوميًا":""}</div></div>${d?"":`<button class="go" data-s="${t.id}">▶ ابدئي</button><button class="yel" data-p="${t.id}" title="تأجيلها ليوم غد">📅 غدًا</button>`}<button class="x" data-r="${t.id}" title="تكرار يوميًا" style="font-size:1.1rem;${t.daily?"opacity:1":"opacity:.3;filter:grayscale(1)"}">🔁</button><button class="x" data-x="${t.id}">✕</button></div>`}).join(""):'<div class="empty">لا توجد مهام في هذا اليوم 🌸</div>';
+$("list").innerHTML=ts.length?ts.map(t=>{const d=st(t,S.sel)==="done";return `<div class="task ${d?"done":""}" style="border-right-color:${d?"":t.sleep?"#7e8ce0":cols[t.id%5]}">${t.sleep?"":`<div class="ar"><button data-u="${t.id}">▲</button><button data-w="${t.id}">▼</button></div><input type="checkbox" class="chk" data-c="${t.id}" ${d?"checked":""}>`}<div class="nm">${t.name}<div class="meta">${d?"⏱ "+fmt(t.min):`<select class="ds" data-d="${t.id}">${t.sleep?sleepOpts(dm(t,S.sel)):durOpts(t.min)}</select>${t.sleep&&dm(t,S.sel)!==t.min?`<button class="soft" data-sa="${t.id}" style="padding:2px 8px;font-size:.75rem;margin-inline-start:4px">اعتمديها لكل الأيام</button>`:""}${t.sleep||[15,30,45,60,90,120,150,180].includes(t.min)?"":`<button class="x" data-cd="${t.id}" title="حذف المدة اليدوية" style="padding:0 7px;font-size:.9rem;margin-inline-start:4px">×</button>`}`} ${t.daily?"· 🔁 يوميًا":""}</div></div>${d||t.sleep?"":`<button class="go" data-s="${t.id}">▶ ابدئي</button><button class="yel" data-p="${t.id}" title="تأجيلها ليوم غد">📅 غدًا</button>`}${t.sleep?"":`<button class="x" data-r="${t.id}" title="تكرار يوميًا" style="font-size:1.1rem;${t.daily?"opacity:1":"opacity:.3;filter:grayscale(1)"}">🔁</button><button class="x" data-x="${t.id}">✕</button>`}</div>`}).join(""):'<div class="empty">لا توجد مهام في هذا اليوم 🌸</div>';
 save()}
 function stVal(){const c=S.st&&S.st[S.sel];if(c)return c;if(S.sel===key(new Date())){const n=new Date();return String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0")}return"06:00"}
-function sumTimes(){const n=new Date(),f=x=>x.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"});const inp=$("stt");if(!inp)return;const isToday=S.sel===key(n),custom=S.st&&S.st[S.sel];if(!custom&&document.activeElement!==inp)inp.value=stVal();const rem=forDay(S.sel).filter(t=>st(t,S.sel)!=="done").reduce((a,t)=>a+t.min,0);if(!rem){$("endl").textContent="لا مهام متبقية 🎉";$("endt").textContent=""}else{const v=inp.value||stVal(),[h,m]=v.split(":").map(Number),b=new Date(S.sel+"T00:00:00");b.setHours(h,m,0,0);const e=new Date(b.getTime()+rem*60000);$("endl").textContent=custom||!isToday?"لو بدأتِ في هذا الوقت تنتهين عند":"تنتهين تقريبًا عند";$("endt").textContent=f(e)+(key(e)!==S.sel?" (بعد منتصف الليل)":"")}}
+function sumTimes(){const n=new Date(),f=x=>x.toLocaleTimeString("ar",{hour:"2-digit",minute:"2-digit"});const inp=$("stt");if(!inp)return;const isToday=S.sel===key(n),custom=S.st&&S.st[S.sel];if(!custom&&document.activeElement!==inp)inp.value=stVal();const rem=forDay(S.sel).filter(t=>!t.sleep&&st(t,S.sel)!=="done").reduce((a,t)=>a+t.min,0);if(!rem){$("endl").textContent="لا مهام متبقية 🎉";$("endt").textContent=""}else{const v=inp.value||stVal(),[h,m]=v.split(":").map(Number),b=new Date(S.sel+"T00:00:00");b.setHours(h,m,0,0);const e=new Date(b.getTime()+rem*60000);$("endl").textContent=custom||!isToday?"لو بدأتِ في هذا الوقت تنتهين عند":"تنتهين تقريبًا عند";$("endt").textContent=f(e)+(key(e)!==S.sel?" (بعد منتصف الليل)":"")}}
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="stt"){S.st=S.st||{};if(e.target.value)S.st[S.sel]=e.target.value;save();render()}});
 document.addEventListener("click",e=>{if(e.target&&e.target.id==="stn"){if(S.st)delete S.st[S.sel];save();render()}});
 let WL=null;async function keepAwake(){try{if(navigator.wakeLock)WL=await navigator.wakeLock.request("screen")}catch(e){}}
@@ -218,7 +231,7 @@ $("fd").onclick=()=>{clearInterval(iv);relAwake();setDone(id,T.date);close()};
 $("cx").onclick=()=>{clearInterval(iv);relAwake();T=null;close()};
 const tick=()=>{const l=Math.max(0,Math.round((T.end-Date.now())/1000));$("clk")&&($("clk").textContent=String(Math.floor(l/60)).padStart(2,"0")+":"+String(l%60).padStart(2,"0"));if(l<=0){clearInterval(iv);timeUp()}};
 tick();clearInterval(iv);iv=setInterval(tick,500)}
-function setDone(id,d){const t=get(id);t.st=t.st||{};t.st[d]="done";render();if(forDay(d).length&&forDay(d).every(x=>st(x,d)==="done"))cheer()}
+function setDone(id,d){const t=get(id);t.st=t.st||{};t.st[d]="done";render();const f=forDay(d).filter(x=>!x.sleep);if(f.length&&f.every(x=>st(x,d)==="done"))cheer()}
 function cheer(){mod(`<div class="pop">🎉🥳🎊</div><h3>مبروك! أنجزتِ كل مهام اليوم</h3><p>أنتِ رائعة ومجتهدة، استمتعي بوقت راحتك 💐</p><div class="row"><button class="ok" id="ok">شكرًا 💖</button></div>`);$("ok").onclick=close}
 function dayOpts(from){return dayList().filter(d=>d.k>(from||"")).map(d=>`<option value="${d.k}">${d.n} (${d.s})</option>`).join("")}
 function timeUp(){relAwake();
@@ -237,11 +250,12 @@ render()}
 $("days").onclick=e=>{const b=e.target.closest("[data-k]");if(b){S.sel=b.dataset.k;render()}};
 $("list").onclick=e=>{const s=e.target.closest("[data-s]"),x=e.target.closest("[data-x]");
 if(s){const t=get(s.dataset.s);startTimer(t.id,t.min)}
+const sa=e.target.closest("[data-sa]");if(sa){const t=get(sa.dataset.sa);t.min=dm(t,S.sel);t.sm={};render()}
 const pp=e.target.closest("[data-p]");if(pp)postpone(pp.dataset.p);
 const u=e.target.closest("[data-u]"),w=e.target.closest("[data-w]");if(u)mv(u.dataset.u,-1);if(w)mv(w.dataset.w,1);
 const r=e.target.closest("[data-r]");if(r)tgl(r.dataset.r);const cd=e.target.closest("[data-cd]");if(cd){get(cd.dataset.cd).min=30;render()}
 if(x&&confirm("حذف هذه المهمة؟")){S.tasks=S.tasks.filter(t=>t.id!=x.dataset.x);render()}};
-$("list").onchange=e=>{if(e.target.dataset.d){if(e.target.value==="custom"){const n=askDur();if(n)get(e.target.dataset.d).min=n;render();return}get(e.target.dataset.d).min=+e.target.value;render();return}const c=e.target.dataset.c;if(c){const t=get(c);t.st=t.st||{};if(e.target.checked)setDone(c,S.sel);else{delete t.st[S.sel];render()}}};
+$("list").onchange=e=>{if(e.target.dataset.d){const tk=get(e.target.dataset.d),sd=v=>{if(tk.sleep){tk.sm=tk.sm||{};tk.sm[S.sel]=v}else tk.min=v};if(e.target.value==="custom"){const n=askDur();if(n)sd(n);render();return}sd(+e.target.value);render();return}const c=e.target.dataset.c;if(c){const t=get(c);t.st=t.st||{};if(e.target.checked)setDone(c,S.sel);else{delete t.st[S.sel];render()}}};
 $("add").onclick=()=>{const n=$("cus").value.trim()||$("pre").value;if(!n){alert("اختاري مهمة أو اكتبيها أولًا");return}
 const dk=$("dsel").value,dl=$("daily").checked;
 if(S.tasks.some(t=>t.name===n&&(t.daily?dk>=t.from:t.date===dk)&&st(t,dk)!=="moved")){alert("هذه المهمة موجودة بالفعل في هذا اليوم ✋");return}
@@ -252,8 +266,8 @@ D.forEach(k=>load[k]=S.tasks.filter(t=>t.daily&&k>=t.from).reduce((a,t)=>a+t.min
 const mv=S.tasks.filter(t=>!t.daily&&D.includes(t.date)&&st(t,t.date)!=="done").sort((a,b)=>b.min-a.min);S.prev={};mv.forEach(t=>S.prev[t.id]=t.date);
 mv.forEach(t=>{let b=D[0];D.forEach(k=>{if(load[k]<load[b])b=k});t.date=b;t.from=b;load[b]+=t.min});
 render();alert("تم توزيع المهام بتوازن على الأيام ⚖️")};
-$("end").onclick=()=>{const p=forDay(S.sel).filter(t=>st(t,S.sel)!=="done");
-if(!forDay(S.sel).length){alert("لا مهام في هذا اليوم بعد");return}
+$("end").onclick=()=>{const p=forDay(S.sel).filter(t=>!t.sleep&&st(t,S.sel)!=="done");
+if(!forDay(S.sel).filter(t=>!t.sleep).length){alert("لا مهام في هذا اليوم بعد");return}
 if(!p.length){cheer();return}
 mod(`<div class="pop">💪🌷</div><h3>بقيت ${p.length} مهام لم تكتمل</h3><p>لا بأس! ما أنجزتِه اليوم جميل، وغدًا فرصة جديدة. اختاري يومًا لبرمجتها:</p><ul style="text-align:right;color:var(--mut)">${p.map(t=>`<li>${t.name} (${fmt(t.min)})</li>`).join("")}</ul><select id="nd">${dayOpts(S.sel)||"<option value=''>لا أيام متاحة</option>"}</select><div class="row"><button class="ok" id="sv">برمجتها 📅</button><button class="soft" id="no">لاحقًا</button></div>`);
 $("no").onclick=close;
